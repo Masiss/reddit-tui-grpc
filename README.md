@@ -43,7 +43,7 @@ cd backend && npm install && npm run build && npx devvit publish
 #    rồi điền vào backend/.env (xem .env.example):
 #      DATA_SOURCE=devvit-external
 #      DEVVIT_MANAGED_TOKEN=devvit_at_...
-#      DEVVIT_APP_SLUG=reddit-tui-backend
+#      DEVVIT_APP_SLUG=terminal-surf
 #      DEVVIT_SUBREDDIT_ID=<id nơi app được cài>   (hoặc DEVVIT_EXTERNAL_BASE_URL)
 npm run serve:grpc        # gRPC 127.0.0.1:50051 -> Devvit app qua HTTPS
 
