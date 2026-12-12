@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package reddit.v1;
+
+option go_package = "reddittui/internal/pb/reddit/v1;redditv1";
+
+// RedditService is the single API surface between the Go TUI frontend
+// (reddit-tui) and the Node backend (terminal-surf, Devvit-based).
+// See docs/ARCHITECTURE.md for why the gRPC server runs next to the TUI
+// while the Devvit app itself is reached through external endpoints.
+service RedditService {
+  // Home/front-page posts. There is no user-scoped home feed available to
+  // a Devvit app, so the backend resolves this server-side (configured
+  // default subreddits merged, or r/popular). See ARCHITECTURE.md.
+  rpc GetHomePosts(ListPostsRequest) returns (ListPostsResponse);
+  // Posts of one subreddit, newest page first (Reddit listing order).
+  rpc GetSubredditPosts(ListPostsRequest) returns (ListPostsResponse);
+  // One post by fullname id ("t3_...") or bare id.
+  rpc GetPost(GetPostRequest) returns (GetPostResponse);
+  // Post detail plus its comment tree flattened with explicit depth
+  // (depth-first pre-order, same order the TUI renders).
+  rpc GetComments(GetCommentsRequest) returns (GetCommentsResponse);
+  // Proxy-fetch an image (CDN) with a size cap. The frontend prefers a
+  // direct CDN download and falls back to this RPC.
+  rpc GetImage(GetImageRequest) returns (GetImageResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+  // Log the backend's local data source in to Reddit using a user's
+  // own script-app credentials (password grant). Credentials are held
+  // by the backend only; the password is never logged or returned.
+  // Only implemented by the reddit-json data source.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // Browser OAuth login (works with 2FA accounts): begin returns the
+  // Reddit authorize URL; the user approves in their browser and
+  // Reddit redirects to the backend's loopback callback listener,
+  // which exchanges the code for tokens. Poll until done.
+  rpc BeginLogin(BeginLoginRequest) returns (BeginLoginResponse);
+  rpc PollLogin(PollLoginRequest) returns (PollLoginResponse);
+}
+
+enum Sort {
+  SORT_UNSPECIFIED = 0;
+  SORT_HOT = 1;
+  SORT_NEW = 2;
+  SORT_TOP = 3;
+  SORT_CONTROVERSIAL = 4;
+  SORT_RISING = 5;
+  SORT_BEST = 6;
+}
+
+message ListPostsRequest {
+  // Required for GetSubredditPosts, ignored for GetHomePosts.
+  string subreddit = 1;
+  Sort sort = 2;
+  // Reddit listing cursor ("t3_..." fullname of last post), "" = first page.
+  string after = 3;
+  int32 limit = 4; // 0 = backend default (25)
+  // Only for SORT_TOP / SORT_CONTROVERSIAL: hour|day|week|month|year|all.
+  string timeframe = 5;
+}
+
+message ListPostsResponse {
+  repeated Post posts = 1;
+  string after = 2; // "" when no more pages
+}
+
+message GetPostRequest {
+  string id = 1; // "t3_abc123" or "abc123"
+}
+
+message GetPostResponse {
+  Post post = 1;
+}
+
+message GetCommentsRequest {
+  // Post id ("t3_..."/bare) preferred. post_url is accepted for
+  // compatibility with URLs captured by older frontend builds.
+  string post_id = 1;
+  string post_url = 2;
+  Sort sort = 3; // HOT/NEW/TOP/CONTROVERSIAL are meaningful here
+  int32 limit = 4; // max flattened comments, 0 = backend default (200)
+}
+
+message GetCommentsResponse {
+  Post post = 1;
+  repeated Comment comments = 2;
+}
+
+message GetImageRequest {
+  string url = 1;
+  int32 max_bytes = 2; // 0 = backend default cap (10 MiB)
+}
+
+message GetImageResponse {
+  bytes data = 1;
+  string mime_type = 2;
+  string final_url = 3; // after redirects
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1; // always "ok" when serving
+  string data_source = 2; // "devvit" | "reddit-json"
+  string version = 3;
+  // reddit-json mode: whether valid app credentials are configured,
+  // and the username they belong to ("" when not logged in).
+  bool authenticated = 4;
+  string username = 5;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+  string client_id = 3; // from the user's own script app (prefs/apps)
+  string client_secret = 4;
+}
+
+message LoginResponse {
+  string username = 1;
+  int64 expires_at_unix = 2; // when the obtained access token expires
+}
+
+message BeginLoginRequest {
+  string client_id = 1; // installed app id (no secret needed)
+  string client_secret = 2; // only for confidential (web/script) apps
+}
+
+message BeginLoginResponse {
+  string auth_url = 1;
+  string state = 2;
+  int64 expires_at_unix = 3;
+}
+
+message PollLoginRequest {
+  string state = 1;
+}
+
+message PollLoginResponse {
+  bool done = 1;
+  bool success = 2;
+  string username = 3;
+  string error = 4;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {
+  bool was_authenticated = 1;
+}
+
+// One Reddit post (t3). Field comments note Devvit/local mapping sources.
+message Post {
+  string id = 1; // bare id, no "t3_" prefix
+  string title = 2;
+  string author = 3;
+  string subreddit = 4;
+  string body = 5; // selftext, "" for link/image posts
+  string url = 6; // Devvit Post.url: link target or media URL
+  string permalink = 7; // "/r/<sub>/comments/<id>/..."
+  int64 score = 8;
+  int32 num_comments = 9;
+  int64 created_utc = 10; // unix seconds
+  // Directly displayable image URL (i.redd.it etc.), "" if none.
+  // Backend derives it from url/gallery/preview; frontend must treat
+  // "" (not the post URL) as "no image".
+  string image_url = 11;
+  string thumbnail_url = 12;
+  // Reddit post_hint: "image" | "link" | "self" | "rich:video" | "hosted:video" | ""
+  string hint = 13;
+  bool is_self = 14;
+  bool nsfw = 15;
+  bool stickied = 16;
+}
+
+message Comment {
+  string id = 1;
+  string author = 2;
+  string body = 3;
+  int64 score = 4;
+  int32 depth = 5; // 0 = top level
+  int64 created_utc = 6;
+  bool stickied = 7;
+}

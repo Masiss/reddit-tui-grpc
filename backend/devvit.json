@@ -1,0 +1,28 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "reddit-tui-backend",
+  "server": {
+    "externalEndpoints": {
+      "health": {
+        "endpoint": "/external/v1/health",
+        "scopes": ["global"]
+      },
+      "listPosts": {
+        "endpoint": "/external/v1/posts",
+        "scopes": ["global"]
+      },
+      "getPost": {
+        "endpoint": "/external/v1/post",
+        "scopes": ["global"]
+      },
+      "getComments": {
+        "endpoint": "/external/v1/comments",
+        "scopes": ["global"]
+      }
+    }
+  },
+  "permissions": {
+    "reddit": true,
+    "externalHttp": true
+  }
+}
