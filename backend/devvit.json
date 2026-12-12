@@ -5,24 +5,41 @@
     "externalEndpoints": {
       "health": {
         "endpoint": "/external/v1/health",
-        "scopes": ["global"]
+        "scopes": [
+          "global"
+        ]
       },
       "listPosts": {
         "endpoint": "/external/v1/posts",
-        "scopes": ["global"]
+        "scopes": [
+          "global"
+        ]
       },
       "getPost": {
         "endpoint": "/external/v1/post",
-        "scopes": ["global"]
+        "scopes": [
+          "global"
+        ]
       },
       "getComments": {
         "endpoint": "/external/v1/comments",
-        "scopes": ["global"]
+        "scopes": [
+          "global"
+        ]
       }
     }
   },
   "permissions": {
     "reddit": true,
-    "externalHttp": true
+    "http": {
+      "enable": true,
+      "domains": [
+        "i.redd.it",
+        "v.redd.it",
+        "preview.redd.it",
+        "external-preview.redd.it",
+        "styles.redditmedia.com"
+      ]
+    }
   }
 }
