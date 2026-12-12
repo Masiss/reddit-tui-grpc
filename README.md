@@ -41,9 +41,14 @@ npm install
 npm run serve:grpc     # 127.0.0.1:50051
 
 # 2) Đăng nhập Reddit một lần (terminal khác, backend phải đang chạy):
-#    Mặc định dùng OAuth qua browser (hỗ trợ cả account bật 2FA):
-#    tạo "installed app" ở reddit.com/prefs/apps với redirect URI
-#    http://127.0.0.1:8765/auth/callback, rồi:
+#    Mặc định dùng OAuth qua browser (hỗ trợ cả account bật 2FA).
+#    Cần một "installed app" ở reddit.com/prefs/apps với redirect URI
+#    http://127.0.0.1:8765/auth/callback. LƯU Ý: từ 11/11/2025 Reddit
+#    đóng đăng ký app kiểu tự phục vụ - tạo app OAuth/prefs/apps mới
+#    cần được duyệt theo Responsible Builder Policy (nhiều account bị
+#    quota 0). Account đã có app được duyệt thì dùng luôn app sẵn có
+#    (sửa redirect URI); đường thay thế dài hạn là Devvit thuần
+#    (không cần prefs/apps) - xem docs/ARCHITECTURE.md.
 cd ../frontend
 go run . login              # hỏi client_id, mở browser để approve
 go run . auth               # in username đang đăng nhập (exit 1 nếu chưa)

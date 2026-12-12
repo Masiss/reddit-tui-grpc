@@ -106,6 +106,15 @@ frontend ──gRPC──► backend (Node)
   `x-backend-token`): shared secret mức tối thiểu cho mạng LAN.
 - `GetImage` allowlist host chống SSRF/open-proxy; frontend tự tải
   CDN nên RPC này hiếm khi dùng tới.
+- **Trạng thái đăng ký prefs/apps (đầu 2026)**: Reddit đã đóng tự
+  đăng ký OAuth app mới từ 11/11/2025 — mọi token mới cần duyệt theo
+  Responsible Builder Policy, nhiều account bị quota 0 ở prefs/apps;
+  access cũ không bị thu hồi. Hệ quả: local mode (`reddit-json`) chỉ
+  chạy với account sẵn có app đã được duyệt; người dùng mới gần như
+  không tự tạo được `client_id` nữa. Đường thay thế là Devvit thuần
+  (Developer Portal, không dính prefs/apps) qua external endpoints —
+  phía handler đã có trong backend, còn bridge HTTP datasource phía
+  local gRPC server thì chưa làm.
 - Devvit external endpoints: limited-access (đăng ký form Reddit),
   managed token dài hạn, giới hạn **5 req/s** — bridge phải cache/
   gộp request, không forward 1-1 lưu lượng gRPC bừa bãi.
@@ -135,6 +144,15 @@ frontend ──gRPC──► backend (Node)
   tuỳ chọn cho deployment headless (được ưu tiên hơn login tương tác)
   — với installed app thì secret không tồn tại nên `.env` không còn
   chứa bí mật nhạy cảm bắt buộc.
+- **Trạng thái đăng ký prefs/apps (đầu 2026)**: Reddit đã đóng tự
+  đăng ký OAuth app mới từ 11/11/2025 — mọi token mới cần duyệt theo
+  Responsible Builder Policy, nhiều account bị quota 0 ở prefs/apps;
+  access cũ không bị thu hồi. Hệ quả: local mode (`reddit-json`) chỉ
+  chạy với account sẵn có app đã được duyệt; người dùng mới gần như
+  không tự tạo được `client_id` nữa. Đường thay thế là Devvit thuần
+  (Developer Portal, không dính prefs/apps) qua external endpoints —
+  phía handler đã có trong backend, còn bridge HTTP datasource phía
+  local gRPC server thì chưa làm.
 - Devvit external endpoints: limited-access (đăng ký form Reddit),
   managed token dài hạn, giới hạn **5 req/s** — bridge phải cache/
   gộp request, không forward 1-1 lưu lượng gRPC bừa bãi.
