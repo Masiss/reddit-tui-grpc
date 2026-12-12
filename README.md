@@ -35,38 +35,28 @@ Cần: Go ≥ 1.23, Node ≥ 24, `protoc` (chỉ khi sửa proto).
 git clone https://github.com/Masiss/reddit-tui-grpc.git
 cd reddit-tui-grpc
 
-# 1) Backend (chế độ reddit-json)
-cd backend
-npm install
-npm run serve:grpc     # 127.0.0.1:50051
+# Đường chính: thuần Devvit (không gọi Reddit Data API, không cần
+# prefs/apps OAuth app - Reddit đã đóng đăng ký tự phục vụ từ 11/2025).
+# 1) Publish backend/ thành Devvit app (cần được duyệt external
+#    endpoints trước) và tạo managed token ở Developer Portal:
+cd backend && npm install && npm run build && npx devvit publish
+#    rồi điền vào backend/.env (xem .env.example):
+#      DATA_SOURCE=devvit-external
+#      DEVVIT_MANAGED_TOKEN=devvit_at_...
+#      DEVVIT_APP_SLUG=reddit-tui-backend
+#      DEVVIT_SUBREDDIT_ID=<id nơi app được cài>   (hoặc DEVVIT_EXTERNAL_BASE_URL)
+npm run serve:grpc        # gRPC 127.0.0.1:50051 -> Devvit app qua HTTPS
 
-# 2) Đăng nhập Reddit một lần (terminal khác, backend phải đang chạy):
-#    Mặc định dùng OAuth qua browser (hỗ trợ cả account bật 2FA).
-#    Cần một "installed app" ở reddit.com/prefs/apps với redirect URI
-#    http://127.0.0.1:8765/auth/callback. LƯU Ý: từ 11/11/2025 Reddit
-#    đóng đăng ký app kiểu tự phục vụ - tạo app OAuth/prefs/apps mới
-#    cần được duyệt theo Responsible Builder Policy (nhiều account bị
-#    quota 0). Account đã có app được duyệt thì dùng luôn app sẵn có
-#    (sửa redirect URI); đường thay thế dài hạn là Devvit thuần
-#    (không cần prefs/apps) - xem docs/ARCHITECTURE.md.
+# 2) Frontend (không cần login ở mode này - auth nằm ở managed token):
 cd ../frontend
-go run . login              # hỏi client_id, mở browser để approve
-go run . auth               # in username đang đăng nhập (exit 1 nếu chưa)
-go run . logout             # đăng xuất ở backend
-
-#    Fallback cho script app trên account KHÔNG bật 2FA:
-go run . login --script     # form username/password (không echo)
-
-#    (thay thế: đặt REDDIT_* trong backend/.env — xem backend/.env.example;
-#     credentials chỉ nằm trong RAM của backend, restart backend là phải
-#     login lại — không có gì được ghi xuống đĩa)
-
-# 3) Chạy TUI
-go run .                                   # hoặc: go run . --backend 127.0.0.1:50051
-go run . --subreddit golang --post <id>    # mở thẳng subreddit / bài viết
+go run . auth             # "(Devvit mode: devvit-external, ...)"
+go run .                  # hoặc: go run . --backend 127.0.0.1:50051
+go run . --subreddit golang --post <id>
 ```
 
-Chưa đăng nhập thì Reddit thường trả `403` cho `.json` không xác thực
+Legacy fallback: `DATA_SOURCE=reddit-json` + `go run . login` (browser
+OAuth) / `login --script` vẫn còn cho account đã có sẵn app được duyệt
+ở prefs/apps. Chưa đăng nhập thì Reddit thường trả `403` cho `.json` không xác thực
 (đã quan sát thực tế từ host dev) — backend trả lỗi `UNAVAILABLE` kèm
 gợi ý chạy `reddit-tui login`.
 

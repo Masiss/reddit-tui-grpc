@@ -2,19 +2,21 @@
 /**
  * Standalone gRPC entrypoint: `npm run serve:grpc`
  * Binds 127.0.0.1:50051 by default (GRPC_BIND / GRPC_PORT override).
- * DATA_SOURCE=reddit-json (default, local Devvit-unreachable mode) or
- * DATA_SOURCE=devvit (only meaningful inside the Devvit runtime; kept
- * for symmetry/testing - see docs/ARCHITECTURE.md).
+ * DATA_SOURCE=devvit-external (default: forwards to the deployed
+ * Devvit app's /external/v1/* endpoints with DEVVIT_MANAGED_TOKEN),
+ * reddit-json (legacy direct Reddit Data API, needs an approved
+ * prefs/apps OAuth app), or devvit (only meaningful inside the
+ * Devvit runtime; kept for symmetry/testing).
  */
 import * as fs from 'node:fs'
 import * as grpc from '@grpc/grpc-js'
 import {createDataSource} from './factory.ts'
 import {createRedditGrpcServer} from './grpcServer.ts'
 
-const kind = process.env.DATA_SOURCE || 'reddit-json'
-const bind = process.env.GRPC_BIND || '127.0.0.1'
-const port = Number(process.env.GRPC_PORT || 50051)
-const token = process.env.GRPC_TOKEN || undefined
+let kind = process.env.DATA_SOURCE || 'devvit-external'
+let bind = process.env.GRPC_BIND || '127.0.0.1'
+let port = Number(process.env.GRPC_PORT || 50051)
+let token = process.env.GRPC_TOKEN || undefined
 
 // Minimal .env support so `serve:grpc` works after copying .env.example
 // without requiring a shell loader. Real env always wins.
@@ -29,7 +31,25 @@ try {
   /* no .env file - fine */
 }
 
+// Re-read after .env loading above filled process.env.
+kind = process.env.DATA_SOURCE || kind
+bind = process.env.GRPC_BIND || bind
+port = Number(process.env.GRPC_PORT || port)
+token = process.env.GRPC_TOKEN || token
+
 const ds = await createDataSource(kind)
+if (kind === 'devvit-external' && !process.env.DEVVIT_MANAGED_TOKEN) {
+  console.error(
+    '[serve:grpc] DEVVIT_MANAGED_TOKEN is not set - data requests will fail. ' +
+      'Create a managed token in the Developer Portal (Developer Settings) and set it in backend/.env.',
+  )
+}
+if (kind === 'reddit-json') {
+  console.warn(
+    '[serve:grpc] DATA_SOURCE=reddit-json is the legacy direct-API mode ' +
+      '(needs an approved prefs/apps app). Prefer devvit-external.',
+  )
+}
 if (kind === 'devvit') {
   console.warn(
     '[serve:grpc] DATA_SOURCE=devvit outside the Devvit runtime will fail ' +

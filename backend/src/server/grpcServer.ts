@@ -189,7 +189,7 @@ export function createRedditGrpcServer(
           if (!ds.login) {
             throw new DataSourceError(
               'UNAVAILABLE',
-              'login is only available in reddit-json mode',
+              'login is not available in this data-source mode (Devvit modes authenticate via the platform / managed token)',
             )
           }
           const r = await ds.login({
@@ -207,7 +207,7 @@ export function createRedditGrpcServer(
         if (!ds.beginLogin) {
           throw new DataSourceError(
             'UNAVAILABLE',
-            'browser login is only available in reddit-json mode',
+            'browser login is not available in this data-source mode (Devvit modes need no login)',
           )
         }
         const r = await ds.beginLogin({
@@ -226,7 +226,7 @@ export function createRedditGrpcServer(
         if (!ds.pollLogin) {
           throw new DataSourceError(
             'UNAVAILABLE',
-            'browser login is only available in reddit-json mode',
+            'browser login is not available in this data-source mode (Devvit modes need no login)',
           )
         }
         const r = await ds.pollLogin(req.state ?? '')
@@ -243,7 +243,7 @@ export function createRedditGrpcServer(
         if (!ds.logout) {
           throw new DataSourceError(
             'UNAVAILABLE',
-            'logout is only available in reddit-json mode',
+            'logout is not available in this data-source mode',
           )
         }
         const r = await ds.logout()

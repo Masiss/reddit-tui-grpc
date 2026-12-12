@@ -11,7 +11,7 @@ File nguồn duy nhất: [`proto/reddit/v1/reddit.proto`](../proto/reddit/v1/red
 | `GetPost` | `id` (`t3_...` hoặc bare) | `Post` | |
 | `GetComments` | `post_id`/`post_url`, `sort`, `limit` | `Post` + `Comment[]` phẳng theo depth | |
 | `GetImage` | `url`, `max_bytes` | `data`, `mime_type`, `final_url` | Proxy fallback; allowlist host + cap 10 MiB |
-| `Health` | — | `status`, `data_source`, `version`, `authenticated`, `username` | `authenticated`/`username` có ý nghĩa ở reddit-json mode |
+| `Health` | — | `status`, `data_source`, `version`, `authenticated`, `username` | `data_source` gồm `devvit-external` (mặc định), `devvit`, `reddit-json` (legacy) |
 | `Login` | `username`, `password`, `client_id`, `client_secret` | `username`, `expires_at_unix` | Password grant (--script); chỉ reddit-json mode, không dùng được với 2FA |
 | `BeginLogin` | `client_id`, `client_secret` (rỗng với installed app) | `auth_url`, `state`, `expires_at_unix` | Browser OAuth; backend mở listener loopback chờ callback |
 | `PollLogin` | `state` | `done`, `success`, `username`, `error` | Poll tới khi `done`; credentials chỉ ở RAM backend |

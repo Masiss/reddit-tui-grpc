@@ -19,6 +19,8 @@ package main
 // hash would be unusable; instead nothing is persisted at all.
 //
 // auth prints only the logged-in username (exit 1 when logged out).
+// In Devvit data-source modes there is no user identity (auth is the
+// platform's / managed token), so it just reports the mode.
 
 import (
 	"flag"
@@ -73,6 +75,12 @@ func runAuthCommand(cmd string, args []string) int {
 		if !health.Authenticated {
 			fmt.Fprintln(os.Stderr, "Not logged in")
 			return 1
+		}
+		if health.Username == "" {
+			// Devvit modes have no Reddit user identity: the backend
+			// authenticates via the Devvit platform / managed token.
+			fmt.Printf("(Devvit mode: %s, managed token configured)\n", health.DataSource)
+			return 0
 		}
 		fmt.Println(health.Username)
 		return 0

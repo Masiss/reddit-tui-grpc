@@ -1,4 +1,8 @@
 import type {RedditDataSource} from './dataSource.ts'
+import {
+  devvitExternalBaseUrl,
+  ExternalDevvitDataSource,
+} from './externalDataSource.ts'
 import {LocalRedditDataSource} from './localRedditDataSource.ts'
 
 /**
@@ -14,11 +18,24 @@ export async function createDataSource(
     const {DevvitDataSource} = await import('./devvitDataSource.ts')
     return new DevvitDataSource()
   }
+  if (kind === 'devvit-external') {
+    return new ExternalDevvitDataSource({
+      baseUrl: devvitExternalBaseUrl(env),
+      token: env.DEVVIT_MANAGED_TOKEN || '',
+      userAgent:
+        env.REDDIT_USER_AGENT ||
+        'reddit-tui-grpc/0.1 (devvit-external bridge; set REDDIT_USER_AGENT)',
+    })
+  }
   if (kind !== 'reddit-json' && kind !== '') {
     throw new Error(
-      `unknown DATA_SOURCE "${kind}" (expected "devvit" or "reddit-json")`,
+      `unknown DATA_SOURCE "${kind}" (expected "devvit-external", "reddit-json" or "devvit")`,
     )
   }
+  // Legacy fallback: direct Reddit Data API via prefs/apps OAuth.
+  // Reddit closed self-service registration of new apps in Nov 2025,
+  // so this only works for accounts with an already-approved app.
+  // The supported path is devvit-external -> Devvit app.
   return new LocalRedditDataSource({
     clientId: env.REDDIT_CLIENT_ID || undefined,
     clientSecret: env.REDDIT_CLIENT_SECRET || undefined,

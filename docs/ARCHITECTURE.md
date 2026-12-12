@@ -30,17 +30,16 @@ frontend ──gRPC──► backend (Node)
                               Devvit app (terminal-surf) trên Reddit
 ```
 
-- **Local/dev (mặc định):** backend chạy cạnh TUI, data source
-  `reddit-json` gọi Reddit JSON API (khuyến nghị OAuth password grant
-  bằng script-app credentials). Đây là đường chạy được ngay hôm nay.
+- **Local/dev (mặc định từ khi có bridge):** backend chạy cạnh TUI,
+  data source `devvit-external` gọi HTTPS vào external endpoints của
+  Devvit app đã publish bằng managed token. `reddit-json` chỉ còn là
+  fallback legacy cho account sẵn có app prefs/apps đã được duyệt.
 - **Deploy trong Reddit:** Devvit app expose `/external/v1/*`
-  (external endpoints, managed token). Khi đó đặt một bridge nhỏ
-  (chính backend này với data source `devvit`custom phía sau
-  `externalEndpoints` client) — hoặc đơn giản hơn: backend gRPC chạy
-  **cùng nơi** với service ngoài gọi external endpoints, và
-  `DevvitDataSource` được thay bằng HTTP client tới
-  `/external/v1/...`. Contract `RedditDataSource` đã tách sẵn để
-  cắm implementation này mà không đổi frontend/proto.
+  (external endpoints, managed token). Bridge đã được làm:
+  `ExternalDevvitDataSource` (backend/src/server/externalDataSource.ts)
+  là HTTP client tới các endpoint đó, cắm vào cùng contract
+  `RedditDataSource` — frontend/proto không đổi gì. Ảnh vẫn tải
+  trực tiếp từ CDN (không đi qua đường giới hạn 5 req/s).
 
 ## 2. Thành phần
 
@@ -49,7 +48,8 @@ frontend ──gRPC──► backend (Node)
 | Proto `reddit.v1.RedditService` | `proto/reddit/v1/reddit.proto` | Nguồn sự thật duy nhất; Go code generate vào `frontend/internal/pb/`, TS load runtime bằng `proto-loader` |
 | gRPC server | `backend/src/server/grpcServer.ts`, `serveGrpc.ts` | `@grpc/grpc-js`, bind `127.0.0.1:50051`, token tuỳ chọn qua metadata `x-backend-token` |
 | Data source `devvit` | `backend/src/server/devvitDataSource.ts` + `mapPost.ts` | Map `@devvit/reddit` models → proto shapes; flatten comment tree theo `replies` |
-| Data source `reddit-json` | `backend/src/server/localRedditDataSource.ts` | JSON API + OAuth password grant (cache token), UA bắt buộc |
+| Data source `devvit-external` | `backend/src/server/externalDataSource.ts` | HTTP client tới `/external/v1/*` bằng managed token — đường chính khi chạy local cạnh TUI |
+| Data source `reddit-json` (legacy) | `backend/src/server/localRedditDataSource.ts` | JSON API + OAuth (password/refresh grant), chỉ cho account sẵn có app đã duyệt |
 | External endpoints | `backend/src/server/externalEndpoints.ts` | Route `/external/v1/{health,posts,post,comments}` trên Devvit entry hiện có (`server.ts`), JSON đúng shape proto, đã khai báo trong `backend/devvit.json` dưới `server.externalEndpoints` với `scopes: ["global"]` (điều kiện để managed token gọi được) |
 | gRPC client | `frontend/client/client.go` | Giữ nguyên signatures cũ (`GetHomePosts`/`GetSubredditPosts`/`GetComments`) để UI không đổi; thêm `GetImage`, `ErrNotFound` |
 | Image viewer | `frontend/components/imageviewer/`, `frontend/utils/image.go` | Half-block truecolor renderer, cache đĩa, 3 tầng fetch |
@@ -113,8 +113,9 @@ frontend ──gRPC──► backend (Node)
   chạy với account sẵn có app đã được duyệt; người dùng mới gần như
   không tự tạo được `client_id` nữa. Đường thay thế là Devvit thuần
   (Developer Portal, không dính prefs/apps) qua external endpoints —
-  phía handler đã có trong backend, còn bridge HTTP datasource phía
-  local gRPC server thì chưa làm.
+  cả handler lẫn bridge HTTP (`devvit-external`) đều đã làm; còn
+  thiếu phía ngoài: được duyệt external endpoints, publish app và
+  tạo managed token.
 - Devvit external endpoints: limited-access (đăng ký form Reddit),
   managed token dài hạn, giới hạn **5 req/s** — bridge phải cache/
   gộp request, không forward 1-1 lưu lượng gRPC bừa bãi.
@@ -144,21 +145,6 @@ frontend ──gRPC──► backend (Node)
   tuỳ chọn cho deployment headless (được ưu tiên hơn login tương tác)
   — với installed app thì secret không tồn tại nên `.env` không còn
   chứa bí mật nhạy cảm bắt buộc.
-- **Trạng thái đăng ký prefs/apps (đầu 2026)**: Reddit đã đóng tự
-  đăng ký OAuth app mới từ 11/11/2025 — mọi token mới cần duyệt theo
-  Responsible Builder Policy, nhiều account bị quota 0 ở prefs/apps;
-  access cũ không bị thu hồi. Hệ quả: local mode (`reddit-json`) chỉ
-  chạy với account sẵn có app đã được duyệt; người dùng mới gần như
-  không tự tạo được `client_id` nữa. Đường thay thế là Devvit thuần
-  (Developer Portal, không dính prefs/apps) qua external endpoints —
-  phía handler đã có trong backend, còn bridge HTTP datasource phía
-  local gRPC server thì chưa làm.
-- Devvit external endpoints: limited-access (đăng ký form Reddit),
-  managed token dài hạn, giới hạn **5 req/s** — bridge phải cache/
-  gộp request, không forward 1-1 lưu lượng gRPC bừa bãi.
-- Reddit JSON API: tôn trọng rate limit, luôn gửi User-Agent mô tả
-  ứng dụng; unauthenticated `.json` hiện thường bị `403` (quan sát
-  2026-12-12 từ host dev) → local mode cần OAuth script-app.
 ## 6. Những gì cố ý không làm (kiss)
 
 - Không giữ HTML scraper/cache cũ của reddit-tui (đã xoá
